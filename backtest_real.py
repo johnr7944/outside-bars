@@ -63,9 +63,15 @@ def fetch(symbol: str, interval: str, days: int) -> pd.DataFrame | None:
     return df[need].dropna()
 
 
-def strat_returns(df: pd.DataFrame, cost_bps: float) -> tuple[pd.Series, pd.Series]:
+def strat_returns(df: pd.DataFrame, cost_bps: float, confirm_breakout: bool = False,
+                  invert: bool = False, allow_short: bool = True,
+                  trend: int = 0) -> tuple[pd.Series, pd.Series]:
     """Per-bar strategy return and the held position series (in {-1,0,1})."""
-    pos = outside_bar(df, allow_short=True).shift(1).fillna(0).clip(-1, 1)
+    pos = outside_bar(df, trend=trend, allow_short=allow_short,
+                      confirm_breakout=confirm_breakout)
+    if invert:                       # fade the pattern instead of following it
+        pos = -pos
+    pos = pos.shift(1).fillna(0).clip(-1, 1)
     ret = df["close"].astype(float).pct_change().fillna(0)
     costs = pos.diff().abs().fillna(0) * (cost_bps / 10_000.0)
     return pos * ret - costs, pos
@@ -78,6 +84,11 @@ def main():
     ap.add_argument("--top", type=int, default=250)
     ap.add_argument("--cost-bps", type=float, default=1.0)
     ap.add_argument("--max-symbols", type=int, default=0, help="0 = no limit (debug)")
+    ap.add_argument("--invert", action="store_true", help="fade outside bars (flip sign)")
+    ap.add_argument("--confirm-breakout", action="store_true",
+                    help="wait for a close beyond the bar extreme before entering")
+    ap.add_argument("--long-only", action="store_true", help="disable shorts")
+    ap.add_argument("--trend", type=int, default=0, help="SMA trend-filter length (0=off)")
     args = ap.parse_args()
 
     tf = args.timeframe
@@ -85,7 +96,13 @@ def main():
     days = min(req_days, YF_MAX_DAYS[tf])
     clamped = days < req_days
 
-    print(f"=== Outside-bar long/short backtest | timeframe={tf} ===")
+    variant = []
+    if args.invert: variant.append("INVERTED")
+    if args.confirm_breakout: variant.append("confirm_breakout")
+    if args.long_only: variant.append("long-only")
+    if args.trend: variant.append(f"trend{args.trend}")
+    print(f"=== Outside-bar backtest | timeframe={tf} | "
+          f"variant={'+'.join(variant) if variant else 'baseline'} ===")
     print(f"requested {req_days}d -> using {days}d"
           + ("  (CLAMPED by Yahoo intraday cap)" if clamped else ""))
 
@@ -110,7 +127,11 @@ def main():
             n_skip += 1
             continue
         n_fetched += 1
-        sret, pos = strat_returns(df, args.cost_bps)
+        sret, pos = strat_returns(df, args.cost_bps,
+                                  confirm_breakout=args.confirm_breakout,
+                                  invert=args.invert,
+                                  allow_short=not args.long_only,
+                                  trend=args.trend)
         series[sym] = sret
         eq = (1 + sret).cumprod()
         n = len(sret)
