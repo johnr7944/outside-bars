@@ -1,0 +1,3 @@
+# Normalize line endings to LF in the repo. The deploy target is Linux (the
+# DigitalOcean droplet); CRLF in the Dockerfile or shell scripts breaks there.
+* text=auto eol=lf

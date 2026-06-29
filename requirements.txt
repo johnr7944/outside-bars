@@ -1,0 +1,7 @@
+pandas>=2.0
+numpy>=1.24
+alpaca-py>=0.20     # only for the Alpaca broker + Alpaca data
+ib_async>=1.0      # only for the IBKR broker (needs running TWS/IB Gateway)
+finvizfinance>=0.14 # only for FINVIZ_MODE=free (community scraper)
+requests>=2.31     # only for FINVIZ_MODE=elite (official CSV export)
+# Zacks: no package — you supply a licensed fetch_fn (see sources.py)

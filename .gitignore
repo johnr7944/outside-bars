@@ -1,0 +1,11 @@
+.env
+*.env
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+
+# Your curated Zacks ranks are personal data — keep the real file out of git
+data/zacks_ranks.csv

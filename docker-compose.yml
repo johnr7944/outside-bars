@@ -1,0 +1,33 @@
+# DigitalOcean deployment: IB Gateway + algo on a private network.
+# The IB Gateway API port is NEVER published to the host/internet — only the
+# algo container reaches it over the internal docker network.
+
+services:
+  ib-gateway:
+    image: ghcr.io/gnzsnz/ib-gateway:stable
+    restart: unless-stopped
+    environment:
+      # IBKR login — supplied via .env, never committed. See .env.example.
+      TWS_USERID: ${TWS_USERID}
+      TWS_PASSWORD: ${TWS_PASSWORD}
+      TRADING_MODE: ${TRADING_MODE:-paper}     # paper | live
+      READ_ONLY_API: ${READ_ONLY_API:-yes}     # 'yes' blocks order placement at the gateway
+      TWS_ACCEPT_INCOMING: accept
+      AUTO_RESTART_TIME: "11:59 PM"            # IBKR forces a daily restart
+    # No published ports: the API (4001/4002) stays on the internal network only.
+    networks: [trading]
+
+  algo:
+    build: .
+    restart: unless-stopped
+    depends_on: [ib-gateway]
+    env_file: .env
+    environment:
+      BROKER: ibkr
+      IBKR_HOST: ib-gateway
+      IBKR_PORT: ${IBKR_PORT:-4002}            # 4002 paper / 4001 live (gateway)
+    networks: [trading]
+
+networks:
+  trading:
+    driver: bridge
