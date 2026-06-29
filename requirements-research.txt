@@ -1,0 +1,4 @@
+# Extra deps for offline research/backtesting only (NOT installed in the prod
+# algo image). Install into a one-off container or local venv:
+#   pip install -r requirements-research.txt
+yfinance>=0.2.40

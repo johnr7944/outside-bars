@@ -48,7 +48,10 @@ class Config:
     #   geo_usa          : US-listed                     — avoids ADR/borrow quirks
     finviz_filters: tuple[str, ...] = (
         "cap_midover", "sh_avgvol_o1000", "sh_opt_short", "sh_price_o10", "geo_usa")
-    finviz_top_n: int = 25           # cap the screened universe
+    # Sort order for the export (Finviz `o=` code). "-marketcap" = largest first,
+    # so finviz_top_n takes the N biggest names (not an alphabetical slice).
+    finviz_order: str = field(default_factory=lambda: os.getenv("FINVIZ_ORDER", "-marketcap"))
+    finviz_top_n: int = 250          # cap the screened universe (top N by the sort above)
 
     zacks_enabled: bool = field(default_factory=lambda: os.getenv("ZACKS_ENABLED", "false").lower() == "true")
     zacks_max_rank: int = 2          # keep Zacks Rank 1 (Strong Buy) and 2 (Buy)

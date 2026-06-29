@@ -46,8 +46,9 @@ class FinvizSource:
             raise RuntimeError("FINVIZ_MODE=elite but FINVIZ_AUTH token is not set")
         import requests  # lazy; only needed in elite mode
         filt = ",".join(self.cfg.finviz_filters)
+        order = f"&o={self.cfg.finviz_order}" if self.cfg.finviz_order else ""
         url = ("https://elite.finviz.com/export.ashx"
-               f"?v=152&f={filt}&auth={self.cfg.finviz_auth}")
+               f"?v=152&f={filt}{order}&auth={self.cfg.finviz_auth}")
         # Token goes to Finviz's own endpoint only; never logged.
         resp = requests.get(url, timeout=20)
         resp.raise_for_status()
@@ -59,7 +60,13 @@ class FinvizSource:
         from finvizfinance.screener.overview import Overview
         ov = Overview()
         ov.set_filter(filters_dict=self._filters_as_dict())
-        df = ov.screener_view()
+        # Mirror the Elite sort (e.g. "-marketcap" -> Market Cap. descending).
+        order_map = {"marketcap": "Market Cap.", "volume": "Volume", "price": "Price"}
+        o = self.cfg.finviz_order.lstrip("-")
+        kwargs = {}
+        if o in order_map:
+            kwargs = {"order": order_map[o], "ascend": not self.cfg.finviz_order.startswith("-")}
+        df = ov.screener_view(**kwargs)
         return df.head(self.cfg.finviz_top_n)
 
     def _filters_as_dict(self) -> dict:
